@@ -27,12 +27,14 @@ const rectangles = (props, people, art) => [
 const intersects = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 export class Overlay {
-  constructor({ town, world, art, characters, ui, reload = () => location.reload() }) {
+  constructor({ town, world, art, characters, ui, live = true, reload = () => location.reload() }) {
     this.town = town; this.world = world; this.art = art; this.characters = characters; this.ui = ui; this.reload = reload;
     this.data = town.overlay; this.people = new Map(); this.markers = new Map(this.data.markers.map((m) => [m.id, m]));
     this.metrics = { polls: 0, updates: 0, markerChanges: 0, personChanges: 0, propChanges: 0, reloads: 0, deferred: 0 };
     for (const p of overlayPeople(this.data)) this.addPerson(p);
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/web/overlay.css'; document.head.append(css);
+    if (live) {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/web/overlay.css'; document.head.append(css);
+    }
     this.panel = document.createElement('section'); this.panel.id = 'overlay-notice'; this.panel.setAttribute('aria-live', 'polite');
     this.heading = document.createElement('div'); this.heading.className = 'overlay-heading';
     this.body = document.createElement('div'); this.panel.append(this.heading, this.body);
@@ -40,8 +42,10 @@ export class Overlay {
     this.goalTag = document.createElement('div'); this.goalTag.id = 'overlay-goal';
     document.getElementById('ui').append(this.panel, this.goalTag);
     this.title();
-    this.timer = setTimeout(() => this.poll(), 2000);
-    window.addEventListener('pagehide', () => this.stop(), { once: true });
+    if (live) {
+      this.timer = setTimeout(() => this.poll(), 2000);
+      window.addEventListener('pagehide', () => this.stop(), { once: true });
+    }
   }
   stop() { this.stopped = true; clearTimeout(this.timer); }
   addPerson(p) {

@@ -14,13 +14,16 @@ import { createScene } from './scene.js';
 import { createLoop } from './loop.js';
 import { exposeInspection } from './inspection.js';
 
-const params = new URLSearchParams(location.search);
+const embedded = document.getElementById('codecity-snapshot');
+const params = new URLSearchParams(embedded ? '' : location.search);
 const DEBUG = params.get('debug') === '1';
-const TOWN_URL = params.get('town') || '/town.json';
-const MANIFEST_URL = params.get('manifest') || '/art/game/manifest.json';
+const TOWN_URL = embedded ? location.href : params.get('town') || '/town.json';
+const MANIFEST_URL = embedded ? location.href : params.get('manifest') || '/art/game/manifest.json';
 
 async function boot() {
-  const prepared = await prepareTown({ params, DEBUG, TOWN_URL, MANIFEST_URL });
+  const snapshot = embedded ? JSON.parse(embedded.textContent) : null;
+  embedded?.remove();
+  const prepared = await prepareTown({ params, DEBUG, TOWN_URL, MANIFEST_URL, snapshot });
   if (!prepared) return;
   const { town, art, ground, world, player, npcs, creatures, movers, outdoorKeepers } = prepared;
 
@@ -40,7 +43,7 @@ async function boot() {
   const { handleClick, walkToWorld } = createWalking({ canvas, view, world, player });
 
   const characters = [player, ...npcs.keepers, ...movers, ...creatures.list];
-  const overlay = createOverlay({ town, world, art, characters, ui });
+  const overlay = createOverlay({ town, world, art, characters, ui, live: !snapshot });
   const npcList = [...npcs.keepers, ...movers];
   const simulation = createSimulation({ input, player, world, npcs, creatures, movers, view, smoke, handleClick });
   const render = createScene({ world, player, npcList, characters, smoke, view, renderer, checkSize, updateCamera, simulation, updateNearby, overlay });

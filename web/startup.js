@@ -10,10 +10,10 @@ import { showError } from './ui.js';
 
 const T = TILE;
 
-export async function prepareTown({ params, DEBUG, TOWN_URL, MANIFEST_URL }) {
+export async function prepareTown({ params, DEBUG, TOWN_URL, MANIFEST_URL, snapshot }) {
   let town;
   try {
-    town = await loadJSON(TOWN_URL);
+    town = snapshot ? snapshot.town : await loadJSON(TOWN_URL);
   } catch (e) {
     document.getElementById('loading').classList.add('hide');
     showError(`town.json を読み込めませんでした（${e.message}）`);
@@ -26,7 +26,7 @@ export async function prepareTown({ params, DEBUG, TOWN_URL, MANIFEST_URL }) {
     // debug only: procedural stand-ins to exercise the art code paths before real art exists
     manifest = (await import('./dev/placeholder-art.js')).placeholderManifest();
   } else {
-    try { manifest = await loadJSON(MANIFEST_URL); }
+    try { manifest = snapshot ? snapshot.manifest : await loadJSON(MANIFEST_URL); }
     catch (e) { warnOnce('manifest', `art manifest を読み込めません（${e.message}）。素材なしで続けます`); }
   }
   // Ground: the server's pre-composed image when the town names one, else compose here.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// node codecity.mjs <repoPath> [--overlay overlay.json] [--port N] [--json out.json] [--ground out.png]
+// node codecity.mjs <repoPath> [--overlay overlay.json] [--port N] [--json out.json] [--ground out.png] [--html out.html]
 import { writeFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { analyzeRepository } from './src/analyze.mjs';
@@ -13,9 +13,15 @@ import { createOverlaySession } from './src/overlay/live.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
-const repoPath = args.find((a, i) => !a.startsWith('--') && !['--port', '--json', '--ground', '--overlay'].includes(args[i - 1]));
+const repoPath = args.find((a, i) => !a.startsWith('--') && !['--port', '--json', '--ground', '--overlay', '--html'].includes(args[i - 1]));
 if (!repoPath) {
-  console.error('使い方: node codecity.mjs <リポジトリ> [--overlay overlay.json] [--port 4317] [--json town.json] [--ground ground.png]');
+  console.error('使い方: node codecity.mjs <リポジトリ> [--overlay overlay.json] [--port 4317] [--json town.json] [--ground ground.png] [--html town.html]');
+  process.exit(2);
+}
+const html = opt('--html');
+if (args.includes('--html') && (!html || html.startsWith('--') || !/\.html?$/i.test(html)
+  || [opt('--json'), opt('--ground')].some((f) => f && resolve(f) === resolve(html)))) {
+  console.error('--html にはほかの出力と異なる .html ファイルを指定してください。');
   process.exit(2);
 }
 const port = Number(opt('--port') ?? 4317);
@@ -67,9 +73,21 @@ const loadGround = async () => {
 
 const groundOut = opt('--ground');
 const out = opt('--json');
-if (groundOut || out) {                    // 書き出して終わる
+if (groundOut || out || html) {            // 書き出して終わる
+  const image = groundOut || html ? await loadGround() : null;
+  if (html) {
+    const { townHTML } = await import('./src/export-html.mjs');
+    console.warn('HTML には作者名・コミット件名・パス・README 抜粋・設定名・重ね書きなどが含まれます。共有前に内容を確認してください。');
+    try {
+      writeFileSync(resolve(html), townHTML(town, image), { flag: 'wx', mode: 0o600 });
+    } catch (e) {
+      console.error(e.code === 'EEXIST' ? `ファイルが既にあります。別の名前を指定してください: ${html}` : e.message);
+      process.exit(1);
+    }
+    console.log(`書き出した: ${resolve(html)}`);
+  }
   if (groundOut) {
-    writeFileSync(resolve(groundOut), await loadGround());
+    writeFileSync(resolve(groundOut), image);
     console.log(`書き出した: ${resolve(groundOut)}`);
   }
   if (out) {
